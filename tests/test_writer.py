@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
+from shortsforge.agents import writer
 from shortsforge.agents.models import Script
 from shortsforge.agents.pricing import compute_cost_usd
 from shortsforge.agents.writer import (
@@ -125,6 +126,20 @@ def test_feedback_is_added_to_prompt() -> None:
     prompt = build_prompt("3 Minecraft facts", feedback="The hook is too slow.")
     assert "3 Minecraft facts" in prompt
     assert "The hook is too slow." in prompt
+
+
+def test_cli_without_api_key_exits_with_clear_message(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(writer, "load_dotenv", lambda: None)  # ignore a real .env on disk
+    monkeypatch.setattr("sys.argv", ["writer", "3 Minecraft facts"])
+
+    with pytest.raises(SystemExit) as exc_info:
+        writer.main()
+
+    assert exc_info.value.code == 1
+    assert "ANTHROPIC_API_KEY is not set" in capsys.readouterr().err
 
 
 def test_unknown_model_price_raises() -> None:
