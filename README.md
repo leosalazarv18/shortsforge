@@ -1,6 +1,6 @@
 # ShortsForge
 
-> **Status: in progress** — one command turns a topic into an MP4; the SQLite run log and dashboard are next.
+> **Status: in progress** — one command turns a topic into an MP4 and logs the run to SQLite; the dashboard is next.
 
 ShortsForge turns a topic into a vertical (1080x1920) YouTube Short with a
 multi-agent pipeline:
@@ -26,7 +26,8 @@ multi-agent pipeline:
 - [x] Video assembly: clips fitted to 1080x1920 on the narration timeline, captions drawn
       with Pillow and overlaid by ffmpeg (works even with ffmpeg builds that lack text filters)
 - [x] One command from topic to MP4, stopping on unapproved scripts, one folder per run
-- [ ] SQLite run log and FastAPI dashboard
+- [x] SQLite run log: every run (completed, rejected or failed) with score, tokens, cost, timing and errors
+- [ ] FastAPI dashboard
 
 ## Setup
 
@@ -55,6 +56,14 @@ holding `script.json`, `review.json`, `voice.mp3`, `captions.srt`, `captions.jso
 `clips.json`, `credits.txt` and `short.mp4`. If the reviewer doesn't approve the script
 (score below 7), the run stops before any audio or video work, keeps the script and the
 feedback, and exits with code 2; add `--allow-unapproved` to make the video anyway.
+
+Every run is logged to `output/runs.db` (SQLite), including rejected and failed ones,
+with its status, review score, rewrites, LLM calls, tokens, USD cost, duration, audio
+length, video path and any error. List the latest runs with:
+
+```bash
+python -m shortsforge.pipeline.run_log
+```
 
 The steps can also be run one at a time:
 
@@ -114,6 +123,6 @@ black outline, shown 1-3 words at a time in sync with the voice.
 |---|---|
 | `shortsforge/agents/` | Writer and reviewer agents, shared Claude call helper, models, pricing |
 | `shortsforge/media/` | Voice-over, captions, clip sources (Pixabay, generated), timeline, ffmpeg assembly |
-| `shortsforge/pipeline/` | Write → review → rewrite loop, one-command pipeline; later SQLite run logging |
+| `shortsforge/pipeline/` | Write → review → rewrite loop, one-command pipeline, SQLite run log |
 | `prompts/` | Prompt templates as plain text |
 | `tests/` | pytest suite with mocked APIs |
