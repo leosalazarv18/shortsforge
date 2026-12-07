@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from shortsforge.agents import writer
-from shortsforge.agents.models import Script
+from shortsforge.agents.models import DraftScript, Script
 from shortsforge.agents.pricing import compute_cost_usd
 from shortsforge.agents.writer import (
     DEFAULT_WRITER_MODEL,
@@ -65,7 +65,8 @@ def test_valid_output_returns_script_and_usage() -> None:
     assert (usage.input_tokens, usage.output_tokens) == (1000, 500)
     client.messages.parse.assert_called_once()
     kwargs = client.messages.parse.call_args.kwargs
-    assert kwargs["output_format"] is Script
+    assert kwargs["output_format"] is DraftScript  # enforces the 30-45 second word range
+    assert type(script) is Script  # callers get a plain Script back
     assert kwargs["model"] == DEFAULT_WRITER_MODEL
     assert "3 Minecraft facts" in kwargs["messages"][0]["content"]
 

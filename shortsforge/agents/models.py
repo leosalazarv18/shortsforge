@@ -1,9 +1,15 @@
 """Pydantic data models shared by the writer and reviewer agents."""
 
-from pydantic import BaseModel, Field, field_validator
+from typing import Self
 
-MAX_WORDS_PER_LINE = 15
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+MAX_WORDS_PER_LINE = 18
 MAX_WORDS_PER_KEYWORD = 3
+MIN_LINES, MAX_LINES = 4, 8
+# Measured: the TTS voice reads about 3.6 words per second, so 30-45 seconds is roughly
+# 108-162 spoken words. The range is a little narrower to leave room for pauses.
+MIN_SPOKEN_WORDS, MAX_SPOKEN_WORDS = 105, 155
 
 
 def _word_count(text: str) -> int:
@@ -40,8 +46,34 @@ class Script(BaseModel):
 
     title: str = Field(description="Video title, under 60 characters.")
     hook: str = Field(description="The line spoken in the first 3 seconds; must stop the scroll.")
-    lines: list[ScriptLine] = Field(min_length=4, max_length=6, description="4 to 6 lines after the hook.")
+    lines: list[ScriptLine] = Field(
+        min_length=MIN_LINES, max_length=MAX_LINES, description=f"{MIN_LINES} to {MAX_LINES} lines after the hook."
+    )
     hashtags: list[str] = Field(min_length=3, max_length=5, description="3 to 5 hashtags, e.g. '#minecraft'.")
+
+    @property
+    def spoken_word_count(self) -> int:
+        """Words in the narration: the hook plus every line."""
+        return _word_count(self.hook) + sum(_word_count(line.text) for line in self.lines)
+
+
+class DraftScript(Script):
+    """What the writer agent must return: a Script long enough for a 30-45 second Short.
+
+    The length rule lives here rather than on Script, so scripts saved before the rule
+    existed still load. A draft that is too short or too long fails validation, and the
+    error is fed back to the model on the retry like any other schema error.
+    """
+
+    @model_validator(mode="after")
+    def spoken_length_fits(self) -> Self:
+        words = self.spoken_word_count
+        if not MIN_SPOKEN_WORDS <= words <= MAX_SPOKEN_WORDS:
+            raise ValueError(
+                f"hook plus lines must total {MIN_SPOKEN_WORDS}-{MAX_SPOKEN_WORDS} words "
+                f"(30-45 seconds read aloud), got {words}"
+            )
+        return self
 
 
 class ReviewResult(BaseModel):

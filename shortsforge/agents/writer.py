@@ -18,7 +18,7 @@ from shortsforge.agents.llm import (
     call_structured,
     has_api_key,
 )
-from shortsforge.agents.models import LLMUsage, Script
+from shortsforge.agents.models import DraftScript, LLMUsage, Script
 
 DEFAULT_WRITER_MODEL = "claude-haiku-5-5"
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
@@ -77,21 +77,23 @@ def write_script(
     `feedback` comes from the reviewer agent when it asks for a rewrite, and
     `previous_script` is the draft it reviewed, so the writer revises rather than restarts.
     `client` can be injected (tests pass a mock); by default one is built from the environment.
-    Invalid output is retried once with the validation error fed back to the model.
+    Invalid output (including a script outside the 30-45 second word range) is retried once
+    with the validation error fed back to the model.
     """
     client = client or anthropic.Anthropic()
     model = get_writer_model()
     try:
-        return call_structured(
+        draft, usage = call_structured(
             client,
             model,
             lambda previous_error: build_prompt(topic, feedback, previous_error, previous_script),
-            Script,
+            DraftScript,
         )
     except StructuredOutputError as exc:
         raise ScriptGenerationError(
             f"Writer model {model} returned an invalid script {MAX_ATTEMPTS} times for topic {topic!r}.\n{exc}"
         ) from exc
+    return Script.model_validate(draft.model_dump()), usage  # a plain Script from here on
 
 
 def main() -> None:
