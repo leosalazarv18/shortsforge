@@ -1,6 +1,6 @@
 # ShortsForge
 
-> **Status: in progress** — every step works end to end (topic → MP4); a one-command pipeline is next.
+> **Status: in progress** — one command turns a topic into an MP4; the SQLite run log and dashboard are next.
 
 ShortsForge turns a topic into a vertical (1080x1920) YouTube Short with a
 multi-agent pipeline:
@@ -25,7 +25,7 @@ multi-agent pipeline:
       cache, portrait-first selection, credits file, keyless ffmpeg gradient fallback
 - [x] Video assembly: clips fitted to 1080x1920 on the narration timeline, captions drawn
       with Pillow and overlaid by ffmpeg (works even with ffmpeg builds that lack text filters)
-- [ ] One command from topic to MP4, stopping on unapproved scripts
+- [x] One command from topic to MP4, stopping on unapproved scripts, one folder per run
 - [ ] SQLite run log and FastAPI dashboard
 
 ## Setup
@@ -43,6 +43,20 @@ pytest
 Tests mock every external API, so `pytest` runs offline with no keys.
 
 ## Usage
+
+Make a Short from a topic in one command (needs `ANTHROPIC_API_KEY`; `PIXABAY_API_KEY` is optional):
+
+```bash
+python -m shortsforge.pipeline.run "3 GTA VI details you missed"
+```
+
+Each run gets its own folder, e.g. `output/runs/20261207-153000-3-gta-vi-details-you-missed/`,
+holding `script.json`, `review.json`, `voice.mp3`, `captions.srt`, `captions.json`,
+`clips.json`, `credits.txt` and `short.mp4`. If the reviewer doesn't approve the script
+(score below 7), the run stops before any audio or video work, keeps the script and the
+feedback, and exits with code 2; add `--allow-unapproved` to make the video anyway.
+
+The steps can also be run one at a time:
 
 Generate a script with the writer agent (needs `ANTHROPIC_API_KEY` in `.env`):
 
@@ -100,6 +114,6 @@ black outline, shown 1-3 words at a time in sync with the voice.
 |---|---|
 | `shortsforge/agents/` | Writer and reviewer agents, shared Claude call helper, models, pricing |
 | `shortsforge/media/` | Voice-over, captions, clip sources (Pixabay, generated), timeline, ffmpeg assembly |
-| `shortsforge/pipeline/` | Write → review → rewrite loop; later SQLite run logging |
+| `shortsforge/pipeline/` | Write → review → rewrite loop, one-command pipeline; later SQLite run logging |
 | `prompts/` | Prompt templates as plain text |
 | `tests/` | pytest suite with mocked APIs |
