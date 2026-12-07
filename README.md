@@ -1,6 +1,6 @@
 # ShortsForge
 
-> **Status: in progress** — script, voice-over and captions are done; stock clips and video assembly are next.
+> **Status: in progress** — script, voice-over, captions and stock clips are done; video assembly is next.
 
 ShortsForge turns a topic into a vertical (1080x1920) YouTube Short with a
 multi-agent pipeline:
@@ -8,7 +8,8 @@ multi-agent pipeline:
 1. **Writer agent** (Claude API) drafts the script as structured JSON.
 2. **Reviewer agent** scores it 1–10 and requests a rewrite below 7 (max 2 retries).
 3. **edge-tts** generates the voice-over; **faster-whisper** produces timed captions.
-4. **Pexels** supplies background clips; **ffmpeg** assembles the final MP4.
+4. **Pixabay** supplies background clips (with a generated-gradient fallback);
+   **ffmpeg** assembles the final MP4.
 5. Every run is logged to **SQLite** (tokens, USD cost, duration, status, errors)
    and shown on a small **FastAPI** dashboard.
 
@@ -20,7 +21,9 @@ multi-agent pipeline:
 - [x] Reviewer agent (1-10 rubric score) and write → review → rewrite loop
       (rewrite below 7, max 2 rewrites, best draft kept, total cost per run)
 - [x] Voice-over (edge-tts) and captions (faster-whisper word timestamps → 1-3 word SRT subtitles)
-- [ ] Background clips (Pexels) and video assembly (ffmpeg)
+- [x] Background clips: Pixabay behind a swappable `ClipSource` interface, 24h search
+      cache, portrait-first selection, credits file, keyless ffmpeg gradient fallback
+- [ ] Video assembly (ffmpeg)
 - [ ] SQLite run log and FastAPI dashboard
 
 ## Setup
@@ -69,12 +72,22 @@ This writes `voice.mp3` and `captions.srt` and prints the narration length.
 The voice is set by `TTS_VOICE` and `TTS_RATE`, the Whisper model by `WHISPER_MODEL`.
 The first run downloads the Whisper model (`base.en`, about 150 MB).
 
+Find a background clip for each script line:
+
+```bash
+python -m shortsforge.media.clips --script output/my-short/script.json --out output/my-short
+```
+
+It uses Pixabay when `PIXABAY_API_KEY` is set and falls back to a generated
+gradient background otherwise, so it never blocks. It writes `clips.json` and
+`credits.txt` (Pixabay asks you to credit where videos come from).
+
 ## Project layout
 
 | Path | Purpose |
 |---|---|
 | `shortsforge/agents/` | Writer and reviewer agents, shared Claude call helper, models, pricing |
-| `shortsforge/media/` | Voice-over (edge-tts), captions (faster-whisper); later clips and ffmpeg |
+| `shortsforge/media/` | Voice-over, captions, clip sources (Pixabay, generated); later ffmpeg assembly |
 | `shortsforge/pipeline/` | Write → review → rewrite loop; later SQLite run logging |
 | `prompts/` | Prompt templates as plain text |
 | `tests/` | pytest suite with mocked APIs |
