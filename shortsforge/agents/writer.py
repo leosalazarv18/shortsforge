@@ -10,15 +10,18 @@ from string import Template
 
 import anthropic
 from dotenv import load_dotenv
-from pydantic import ValidationError
 
+from shortsforge.agents.llm import (
+    MAX_ATTEMPTS,
+    MISSING_KEY_MESSAGE,
+    StructuredOutputError,
+    call_structured,
+    has_api_key,
+)
 from shortsforge.agents.models import LLMUsage, Script
-from shortsforge.agents.pricing import compute_cost_usd
 
 DEFAULT_WRITER_MODEL = "claude-haiku-5-5"
 PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "writer.txt"
-MAX_ATTEMPTS = 2  # first try + one retry
-MAX_TOKENS = 16000
 
 
 class ScriptGenerationError(RuntimeError):
@@ -57,42 +60,17 @@ def write_script(
     """
     client = client or anthropic.Anthropic()
     model = get_writer_model()
-    input_tokens = 0
-    output_tokens = 0
-    last_error = ""
-
-    for _ in range(MAX_ATTEMPTS):
-        prompt = build_prompt(topic, feedback, previous_error=last_error or None)
-        try:
-            response = client.messages.parse(
-                model=model,
-                max_tokens=MAX_TOKENS,
-                messages=[{"role": "user", "content": prompt}],
-                output_format=Script,
-            )
-        except ValidationError as exc:
-            # The SDK validates against Script client-side. Tokens of this failed call
-            # are not returned to us, so they are missing from the usage total.
-            last_error = str(exc)
-            continue
-
-        input_tokens += response.usage.input_tokens
-        output_tokens += response.usage.output_tokens
-        script = response.parsed_output
-        if script is not None:
-            usage = LLMUsage(
-                model=model,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                cost_usd=compute_cost_usd(model, input_tokens, output_tokens),
-            )
-            return script, usage
-        last_error = f"No JSON script in the response (stop_reason={response.stop_reason})."
-
-    raise ScriptGenerationError(
-        f"Writer model {model} returned an invalid script {MAX_ATTEMPTS} times for topic "
-        f"{topic!r}. Last error:\n{last_error}"
-    )
+    try:
+        return call_structured(
+            client,
+            model,
+            lambda previous_error: build_prompt(topic, feedback, previous_error),
+            Script,
+        )
+    except StructuredOutputError as exc:
+        raise ScriptGenerationError(
+            f"Writer model {model} returned an invalid script {MAX_ATTEMPTS} times for topic {topic!r}.\n{exc}"
+        ) from exc
 
 
 def main() -> None:
@@ -102,11 +80,8 @@ def main() -> None:
     args = parser.parse_args()
 
     load_dotenv()
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        parser.exit(
-            status=1,
-            message="Error: ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key.\n",
-        )
+    if not has_api_key():
+        parser.exit(status=1, message=MISSING_KEY_MESSAGE)
     script, usage = write_script(args.topic, args.feedback)
     print(script.model_dump_json(indent=2))
     print(
