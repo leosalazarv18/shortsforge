@@ -72,3 +72,11 @@ def test_format_row_shows_score_cost_and_topic() -> None:
     row = format_row(record().model_copy(update={"id": 7}))
 
     assert "8/10" in row and "$0.0027" in row and "3 GTA VI details" in row
+
+
+def test_all_runs_returns_oldest_first(tmp_path: Path) -> None:
+    log = RunLog(tmp_path / "runs.db")
+    for n in range(3):
+        log.add(record(topic=f"topic {n}"))
+
+    assert [r.topic for r in log.all_runs()] == ["topic 0", "topic 1", "topic 2"]

@@ -69,6 +69,12 @@ class RunLog:
             rows = conn.execute("SELECT * FROM runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         return [RunRecord.model_validate(dict(row)) for row in rows]
 
+    def all_runs(self) -> list[RunRecord]:
+        """Every run, oldest first (for totals and trends)."""
+        with closing(self._connect()) as conn:
+            rows = conn.execute("SELECT * FROM runs ORDER BY id").fetchall()
+        return [RunRecord.model_validate(dict(row)) for row in rows]
+
     def get(self, run_id: int) -> RunRecord | None:
         with closing(self._connect()) as conn:
             row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
