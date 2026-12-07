@@ -62,6 +62,8 @@ def main() -> None:
     print(f"Voice:    {result.voice_over.audio_path} ({result.voice_over.voice})")
     print(f"Captions: {result.captions.srt_path} ({len(result.captions.chunks)} subtitles, {len(result.captions.words)} words)")
     print(f"Duration: {duration:.1f}s")
+    if result.captions.dropped_words:
+        print(f"Note: ignored {result.captions.dropped_words} word(s) Whisper heard that are not in the script.")
     if args.script and not result.in_target_length:
         low, high = TARGET_SECONDS
         print(f"Warning: a Short should be {low:.0f}-{high:.0f}s; this narration is {duration:.1f}s.")

@@ -43,6 +43,7 @@ class Captions(BaseModel):
     chunks: list[CaptionChunk]
     audio_duration: float = Field(ge=0, description="Length of the narration in seconds.")
     srt_path: Path | None = None
+    dropped_words: int = Field(default=0, ge=0, description="Words Whisper heard that are not in the script.")
 
 
 class Clip(BaseModel):
