@@ -1,6 +1,7 @@
 """Pydantic models for the media steps (voice-over and captions)."""
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -42,3 +43,20 @@ class Captions(BaseModel):
     chunks: list[CaptionChunk]
     audio_duration: float = Field(ge=0, description="Length of the narration in seconds.")
     srt_path: Path | None = None
+
+
+class Clip(BaseModel):
+    """A background video clip for one script line."""
+
+    keyword: str = Field(description="The visual_keyword it was found for.")
+    path: Path
+    source: Literal["pixabay", "generated"]
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    duration: float = Field(gt=0, description="Clip length in seconds.")
+    page_url: str | None = Field(default=None, description="Where the clip came from, for credits.")
+    author: str | None = None
+
+    @property
+    def is_portrait(self) -> bool:
+        return self.height > self.width
