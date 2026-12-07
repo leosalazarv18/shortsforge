@@ -16,7 +16,10 @@ Requirements:
   no stage directions, no text in brackets.
 - visual_keyword: for each line, 1-3 concrete words that would find matching
   background footage on a stock video site (e.g. "lava cave", "night sky",
-  "speedrun timer"). Prefer generic visuals over trademarked game names.
+  "gaming keyboard"). Put the main subject first, as a noun a camera can film
+  ("house cat", not "cat stretching"). Game-only things (creepers, ghasts, quest
+  markers) don't exist in stock footage: pick a real-world look-alike or a mood
+  instead. Avoid trademarked game names.
 - Title: under 60 characters, curiosity-driven.
 - Hashtags: 3 to 5, each starting with #, relevant to the topic and to gaming.
 - Facts must be accurate. If you are not sure a fact is true, leave it out.
