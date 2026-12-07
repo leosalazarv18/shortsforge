@@ -14,6 +14,8 @@ from shortsforge.media.pixabay import (
     PixabayHit,
     choose_hit,
     choose_rendition,
+    relevance,
+    search_queries,
 )
 
 API_KEY = "test-pixabay-key"
@@ -24,14 +26,14 @@ def rendition(width: int, height: int, url: str = "https://cdn.pixabay.com/v.mp4
     return {"url": url, "width": width, "height": height, "size": size, "thumbnail": "t.jpg"}
 
 
-def hit(id: int, duration: float = 10, portrait: bool = False) -> dict[str, Any]:
+def hit(id: int, duration: float = 10, portrait: bool = False, tags: str = "city, night") -> dict[str, Any]:
     w, h = (1080, 1920) if portrait else (1920, 1080)
     return {
         "id": id,
         "pageURL": f"https://pixabay.com/videos/id-{id}/",
         "duration": duration,
         "user": "creator",
-        "tags": "city, night",
+        "tags": tags,
         "videos": {
             "large": rendition(0, 0, url="", size=0),  # Pixabay's "not available" shape
             "medium": rendition(w, h, url=f"https://cdn.pixabay.com/{id}-medium.mp4"),
@@ -96,8 +98,8 @@ def test_search_is_cached_for_24_hours(tmp_path: Path) -> None:
 
 def test_downloaded_video_is_reused(tmp_path: Path) -> None:
     fake = FakePixabay([hit(1)])
-    fake.source(tmp_path).find_clip("lava", 5)
-    fake.source(tmp_path).find_clip("lava", 5)  # a new run: same video already on disk
+    fake.source(tmp_path).find_clip("city", 5)
+    fake.source(tmp_path).find_clip("city", 5)  # a new run: same video already on disk
     assert len(fake.downloads) == 1
 
 
@@ -135,11 +137,67 @@ def test_bad_response_shape_raises(tmp_path: Path) -> None:
         source.find_clip("city", 5)
 
 
-def test_choose_hit_prefers_portrait_and_long_enough() -> None:
-    hits = [PixabayHit.model_validate(h) for h in (hit(1, duration=3), hit(2), hit(3, portrait=True))]
-    assert choose_hit(hits, min_duration=5, exclude=set()).id == 3  # type: ignore[union-attr]
-    assert choose_hit(hits, min_duration=5, exclude={3}).id == 2  # type: ignore[union-attr]
-    assert choose_hit(hits, min_duration=60, exclude=set()) is None
+def hits(*raw: dict[str, Any]) -> list[PixabayHit]:
+    return [PixabayHit.model_validate(h) for h in raw]
+
+
+def test_choose_hit_prefers_portrait_among_equally_relevant_and_long_enough() -> None:
+    candidates = hits(hit(1, duration=3), hit(2), hit(3, portrait=True))
+    assert choose_hit(candidates, "city", min_duration=5, exclude=set()).id == 3  # type: ignore[union-attr]
+    assert choose_hit(candidates, "city", min_duration=5, exclude={3}).id == 2  # type: ignore[union-attr]
+    assert choose_hit(candidates, "city", min_duration=60, exclude=set()) is None
+
+
+def test_relevant_landscape_clip_beats_off_topic_portrait_clip() -> None:
+    # Real case: "cat walking" picked a portrait lion over landscape house cats.
+    lion = hit(1, portrait=True, tags="lion, big cat, wildlife, predator, walking")
+    house_cat = hit(2, tags="cat, feline, pet, domestic, to walk")
+    assert choose_hit(hits(lion, house_cat), "cat walking", 5, set()).id == 2  # type: ignore[union-attr]
+
+
+def test_main_subject_tag_outweighs_a_late_match() -> None:
+    # Real case: "cat stretching" returned a lion tagged "lion, male, cat, ..., stretching".
+    lion = hit(1, tags="lion, male, cat, feline, animal, wildlife, teeth, stretching")
+    sleeping_cat = hit(2, tags="cat, sleep, animal, pet")
+    assert choose_hit(hits(lion, sleeping_cat), "cat stretching", 5, set()).id == 2  # type: ignore[union-attr]
+
+
+def test_nothing_relevant_returns_none() -> None:
+    bird = hit(1, tags="bird, shrike, scalpel, natural, flying")  # "flying" is only the 5th tag
+    assert choose_hit(hits(bird), "fireball flying", 5, set()) is None
+
+
+@pytest.mark.parametrize(
+    ("tags", "keyword", "expected"),
+    [
+        ("cats, chair", "cat", 1.0),  # plural matches singular
+        ("dog, walking", "dog walk", 1.5),  # "walking" matches "walk" in second place
+        ("rain storm, rain", "rain storm", 1.5),  # the full phrase as a tag counts too
+        ("lion, big cat", "cat", 0.0),  # "big cat" is not "cat"
+    ],
+)
+def test_relevance(tags: str, keyword: str, expected: float) -> None:
+    assert relevance(PixabayHit.model_validate(hit(1, tags=tags)), keyword) == pytest.approx(expected)
+
+
+def test_falls_back_to_single_word_searches(tmp_path: Path) -> None:
+    class PerQuery(FakePixabay):
+        def handler(self, request: httpx.Request) -> httpx.Response:
+            if request.url.host == "pixabay.com" and request.url.params["q"] == "fireball flying":
+                self.searches.append(request)
+                return httpx.Response(200, json={"hits": [hit(1, tags="bird, shrike, natural, sky, flying")]})
+            return super().handler(request)
+
+    fake = PerQuery([hit(2, tags="fire, fireball, flame")])
+    clip = fake.source(tmp_path).find_clip("fireball flying", 5)
+
+    assert [r.url.params["q"] for r in fake.searches] == ["fireball flying", "fireball"]
+    assert clip is not None and clip.page_url == "https://pixabay.com/videos/id-2/"
+
+
+def test_search_queries() -> None:
+    assert search_queries("fireball flying") == ["fireball flying", "fireball", "flying"]
+    assert search_queries("lava") == ["lava"]
 
 
 def test_choose_rendition_falls_back_to_largest_available() -> None:

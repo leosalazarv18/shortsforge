@@ -21,6 +21,9 @@ API_URL = "https://pixabay.com/api/videos/"
 SEARCH_CACHE_SECONDS = 24 * 60 * 60
 TARGET_SHORT_SIDE = 1080  # a 1080x1920 Short needs at least 1080 px on the short side
 RENDITIONS = ("tiny", "small", "medium", "large")  # smallest to largest
+# A keyword word must match a tag at least this well: 1/position, so one of the first 2 tags.
+# (At 1/3, "fireball flying" matched soap bubbles tagged "bubbles, soap bubbles, flying".)
+MIN_RELEVANCE = 1 / 2
 
 
 class PixabayRendition(BaseModel):
@@ -35,6 +38,7 @@ class PixabayHit(BaseModel):
     pageURL: str
     duration: float
     user: str
+    tags: str = ""  # comma-separated, main subject first, e.g. "lion, big cat, wildlife"
     videos: dict[str, PixabayRendition]
 
 
@@ -53,11 +57,52 @@ def choose_rendition(hit: PixabayHit) -> PixabayRendition | None:
     return available[-1]
 
 
-def choose_hit(hits: list[PixabayHit], min_duration: float, exclude: set[int]) -> PixabayHit | None:
-    """Pick a long-enough clip not used yet. Portrait clips first, then Pixabay's popularity order."""
+def _normalize(word: str) -> str:
+    """Lowercase and drop a common ending, so "cats" matches "cat" and "walking" matches "walk"."""
+    word = word.lower().strip()
+    for suffix in ("ing", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)]
+    return word
+
+
+def relevance(hit: PixabayHit, keyword: str) -> float:
+    """How well a clip's tags match the keyword. Pixabay lists the main subject first, so a
+    match on tag n is worth 1/n: a house cat tagged "cat, ..." beats a lion tagged "lion, ..., cat"."""
+    tags = [" ".join(_normalize(w) for w in tag.split()) for tag in hit.tags.split(",") if tag.strip()]
+    words = [_normalize(w) for w in keyword.split()]
+    targets = dict.fromkeys([*words, " ".join(words)] if len(words) > 1 else words)  # each word, plus the phrase
+    score = 0.0
+    for target in targets:
+        if target in tags:
+            score += 1 / (tags.index(target) + 1)
+    return score
+
+
+def choose_hit(hits: list[PixabayHit], keyword: str, min_duration: float, exclude: set[int]) -> PixabayHit | None:
+    """The most relevant long-enough clip not used yet; None if nothing is relevant enough.
+
+    Relevance comes first. Portrait only breaks ties, because landscape clips are cropped
+    to 9:16 anyway, and a well-matched landscape clip beats an off-topic portrait one.
+    """
     candidates = [h for h in hits if h.duration >= min_duration and h.id not in exclude and choose_rendition(h)]
-    portrait = [h for h in candidates if (r := choose_rendition(h)) and r.height > r.width]
-    return (portrait or candidates or [None])[0]
+    scored = [(relevance(h, keyword), h) for h in candidates]
+    relevant = [(score, h) for score, h in scored if score >= MIN_RELEVANCE]
+    if not relevant:
+        return None
+
+    def is_portrait(hit: PixabayHit) -> bool:
+        rendition = choose_rendition(hit)
+        return rendition is not None and rendition.height > rendition.width
+
+    # sorted() is stable, so equal clips keep Pixabay's popularity order.
+    return sorted(relevant, key=lambda pair: (-pair[0], not is_portrait(pair[1])))[0][1]
+
+
+def search_queries(keyword: str) -> list[str]:
+    """The full keyword first, then each word alone (e.g. "fireball flying" -> "fireball", "flying")."""
+    words = keyword.split()
+    return list(dict.fromkeys([keyword, *words])) if len(words) > 1 else [keyword]
 
 
 class PixabayClipSource:
@@ -80,7 +125,12 @@ class PixabayClipSource:
         self._used: set[int] = set()  # don't reuse the same video for two lines of one Short
 
     def find_clip(self, keyword: str, min_duration: float) -> Clip | None:
-        hit = choose_hit(self.search(keyword), min_duration, self._used)
+        """A relevant clip for `keyword`, or None so the next ClipSource (a generated background) is used."""
+        hit = None
+        for query in search_queries(keyword):
+            hit = choose_hit(self.search(query), keyword, min_duration, self._used)
+            if hit is not None:
+                break
         if hit is None:
             return None
         rendition = choose_rendition(hit)
