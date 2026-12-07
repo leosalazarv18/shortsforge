@@ -44,6 +44,20 @@ class Script(BaseModel):
     hashtags: list[str] = Field(min_length=3, max_length=5, description="3 to 5 hashtags, e.g. '#minecraft'.")
 
 
+class ReviewResult(BaseModel):
+    """The reviewer agent's verdict on a Script.
+
+    `feedback` comes before `score` on purpose: the model writes its critique first and
+    then scores it, so the number is grounded in the reasoning instead of the other way round.
+    """
+
+    feedback: str = Field(
+        description="Specific, actionable fixes for the writer, most important first. "
+        "If the script is strong, say briefly what works."
+    )
+    score: int = Field(ge=1, le=10, description="Overall quality from 1 (unusable) to 10 (ready to publish).")
+
+
 class LLMUsage(BaseModel):
     """Token usage and cost of one agent call (summed over its retries)."""
 

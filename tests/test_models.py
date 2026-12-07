@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from shortsforge.agents.models import LLMUsage, Script, ScriptLine
+from shortsforge.agents.models import LLMUsage, ReviewResult, Script, ScriptLine
 
 
 def line(text: str = "A short spoken line.", keyword: str = "lava cave") -> dict[str, str]:
@@ -43,6 +43,16 @@ def test_line_longer_than_15_words_rejected() -> None:
 def test_keyword_longer_than_3_words_rejected() -> None:
     with pytest.raises(ValidationError, match="1-3 words"):
         ScriptLine.model_validate(line(keyword="one two three four"))
+
+
+@pytest.mark.parametrize("score", [0, 11])
+def test_review_score_out_of_range_rejected(score: int) -> None:
+    with pytest.raises(ValidationError):
+        ReviewResult(feedback="ok", score=score)
+
+
+def test_review_writes_feedback_before_score() -> None:
+    assert list(ReviewResult.model_fields) == ["feedback", "score"]
 
 
 def test_usage_rejects_negative_tokens() -> None:
