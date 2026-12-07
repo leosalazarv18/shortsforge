@@ -32,10 +32,18 @@ class Narration(BaseModel):
         return low <= self.captions.audio_duration <= high
 
 
+CAPTIONS_JSON = "captions.json"
+
+
 def narrate(text: str, out_dir: Path) -> Narration:
-    """Synthesize `text` to out_dir/voice.mp3 and caption it to out_dir/captions.srt."""
+    """Synthesize `text` to out_dir/voice.mp3 and caption it.
+
+    Writes captions.srt (for any video player) and captions.json (word timings for assembly).
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
     voice_over = synthesize_voice(text, out_dir / "voice.mp3")
     captions = make_captions(voice_over.audio_path, text, out_dir / "captions.srt")
+    (out_dir / CAPTIONS_JSON).write_text(captions.model_dump_json(indent=2), encoding="utf-8")
     return Narration(voice_over=voice_over, captions=captions)
 
 

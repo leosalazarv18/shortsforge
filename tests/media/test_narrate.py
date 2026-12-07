@@ -40,8 +40,10 @@ def test_narrate_writes_both_files_in_out_dir(fake_media: dict[str, object], tmp
 
     assert fake_media["audio"] == tmp_path / "voice.mp3"
     assert fake_media["srt"] == tmp_path / "captions.srt"
-    assert fake_media["prompt"] == "Hi there."  # captions get the text as a spelling hint
+    assert fake_media["prompt"] == "Hi there."  # captions are aligned to the narration text
     assert result.in_target_length is True
+    saved = Captions.model_validate_json((tmp_path / "captions.json").read_text(encoding="utf-8"))
+    assert saved == result.captions  # word timings saved for the assembly step
 
 
 def test_cli_reads_script_file_and_warns_when_too_short(
