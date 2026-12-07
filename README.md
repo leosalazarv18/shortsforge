@@ -1,6 +1,6 @@
 # ShortsForge
 
-> **Status: in progress** — writer and reviewer agents are done; voice-over and captions are next.
+> **Status: in progress** — script, voice-over and captions are done; stock clips and video assembly are next.
 
 ShortsForge turns a topic into a vertical (1080x1920) YouTube Short with a
 multi-agent pipeline:
@@ -19,7 +19,7 @@ multi-agent pipeline:
       one retry on invalid output, per-call token and USD cost tracking
 - [x] Reviewer agent (1-10 rubric score) and write → review → rewrite loop
       (rewrite below 7, max 2 rewrites, best draft kept, total cost per run)
-- [ ] Voice-over (edge-tts) and captions (faster-whisper)
+- [x] Voice-over (edge-tts) and captions (faster-whisper word timestamps → 1-3 word SRT subtitles)
 - [ ] Background clips (Pexels) and video assembly (ffmpeg)
 - [ ] SQLite run log and FastAPI dashboard
 
@@ -56,13 +56,25 @@ python -m shortsforge.pipeline.script_loop "3 Minecraft facts"
 It prints the best script, its review score and feedback, how many rewrites it
 took, and the total tokens and cost of every LLM call. Models are set by
 `WRITER_MODEL` and `REVIEWER_MODEL` in `.env` (default `claude-haiku-5-5`).
+Add `--save output/my-short/script.json` to keep the script for the next step.
+
+Make the voice-over and captions (no API key needed):
+
+```bash
+python -m shortsforge.media.narrate --script output/my-short/script.json --out output/my-short
+python -m shortsforge.media.narrate "Or any text you want to hear"
+```
+
+This writes `voice.mp3` and `captions.srt` and prints the narration length.
+The voice is set by `TTS_VOICE` and `TTS_RATE`, the Whisper model by `WHISPER_MODEL`.
+The first run downloads the Whisper model (`base.en`, about 150 MB).
 
 ## Project layout
 
 | Path | Purpose |
 |---|---|
 | `shortsforge/agents/` | Writer and reviewer agents, shared Claude call helper, models, pricing |
-| `shortsforge/media/` | TTS, captions, stock clips, ffmpeg assembly |
+| `shortsforge/media/` | Voice-over (edge-tts), captions (faster-whisper); later clips and ffmpeg |
 | `shortsforge/pipeline/` | Write → review → rewrite loop; later SQLite run logging |
 | `prompts/` | Prompt templates as plain text |
 | `tests/` | pytest suite with mocked APIs |
