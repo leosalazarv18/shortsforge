@@ -16,7 +16,7 @@ from shortsforge.pipeline.models import ReviewedScript
 
 MAX_REWRITES = 2
 
-WriteFn = Callable[[str, str | None], tuple[Script, LLMUsage]]
+WriteFn = Callable[[str, str | None, Script | None], tuple[Script, LLMUsage]]
 ReviewFn = Callable[[str, Script], tuple[ReviewResult, LLMUsage]]
 
 
@@ -26,19 +26,20 @@ def generate_reviewed_script(
     write: WriteFn = write_script,
     review: ReviewFn = review_script,
 ) -> ReviewedScript:
-    """Draft a script, review it, and rewrite with the reviewer's feedback until it passes.
+    """Draft a script, review it, and revise it with the reviewer's feedback until it passes.
 
-    Stops at the first draft scoring >= the pass score, or after MAX_REWRITES rewrites.
+    Each rewrite revises the best draft so far (with that draft's feedback), so a weaker
+    rewrite can't drag the next one backwards. Stops at the first draft scoring >= the pass score, or after MAX_REWRITES rewrites.
     If no draft passes, returns the best-scoring one with approved=False so the caller
     decides what to do. `write` and `review` are injectable for testing.
     """
     usages: list[LLMUsage] = []
     best: tuple[Script, ReviewResult] | None = None
-    feedback: str | None = None
     rewrites = 0
 
     for rewrites in range(MAX_REWRITES + 1):
-        script, write_usage = write(topic, feedback)
+        previous_script, feedback = (best[0], best[1].feedback) if best else (None, None)
+        script, write_usage = write(topic, feedback, previous_script)
         verdict, review_usage = review(topic, script)
         usages += [write_usage, review_usage]
 
@@ -47,7 +48,6 @@ def generate_reviewed_script(
             best = (script, verdict)
         if is_approved(verdict):
             break
-        feedback = verdict.feedback
 
     assert best is not None  # the loop always runs at least once
     best_script, best_review = best

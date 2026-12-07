@@ -18,9 +18,11 @@ class FakeAgents:
         self.script = script
         self.scores = scores
         self.feedback_seen: list[str | None] = []
+        self.revised_titles: list[str | None] = []
 
-    def write(self, topic: str, feedback: str | None) -> tuple[Script, LLMUsage]:
+    def write(self, topic: str, feedback: str | None, previous_script: Script | None) -> tuple[Script, LLMUsage]:
         self.feedback_seen.append(feedback)
+        self.revised_titles.append(previous_script.title if previous_script else None)
         draft = len(self.feedback_seen)
         return self.script.model_copy(update={"title": f"Draft {draft}"}), usage(0.001)
 
@@ -55,6 +57,17 @@ def test_rewrite_uses_reviewer_feedback_then_passes(valid_script: Script) -> Non
     assert result.rewrites == 1
     assert result.script.title == "Draft 2"
     assert agents.feedback_seen == [None, "fix Draft 1"]  # feedback flows writer <- reviewer
+    assert agents.revised_titles == [None, "Draft 1"]  # the writer revises its draft
+
+
+def test_rewrite_revises_best_draft_not_a_worse_one(valid_script: Script) -> None:
+    agents = FakeAgents(valid_script, scores=[6, 3, 5])
+
+    run(agents)
+
+    # Draft 2 scored worse, so the third write revises Draft 1 with Draft 1's feedback.
+    assert agents.revised_titles == [None, "Draft 1", "Draft 1"]
+    assert agents.feedback_seen == [None, "fix Draft 1", "fix Draft 1"]
 
 
 def test_gives_up_after_max_rewrites_and_returns_best_draft(valid_script: Script) -> None:

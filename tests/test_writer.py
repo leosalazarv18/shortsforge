@@ -142,6 +142,24 @@ def test_cli_without_api_key_exits_with_clear_message(
     assert "ANTHROPIC_API_KEY is not set" in capsys.readouterr().err
 
 
+def test_rewrite_prompt_includes_previous_draft_and_feedback() -> None:
+    prompt = build_prompt("topic", feedback="Cut the doubtful fact.", previous_script=VALID_SCRIPT)
+    assert "Revise that\ndraft instead of starting over" in prompt
+    assert VALID_SCRIPT.hook in prompt
+    assert "Cut the doubtful fact." in prompt
+
+
+def test_previous_script_is_passed_to_the_model() -> None:
+    client = MagicMock()
+    client.messages.parse.return_value = make_response(VALID_SCRIPT)
+
+    write_script("topic", "Fix the hook.", VALID_SCRIPT, client=client)
+
+    prompt = client.messages.parse.call_args.kwargs["messages"][0]["content"]
+    assert VALID_SCRIPT.hook in prompt
+    assert "Fix the hook." in prompt
+
+
 def test_unknown_model_price_raises() -> None:
     with pytest.raises(ValueError, match="No price configured"):
         compute_cost_usd("claude-unknown", 10, 10)

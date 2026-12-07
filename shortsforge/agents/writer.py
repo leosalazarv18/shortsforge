@@ -21,7 +21,9 @@ from shortsforge.agents.llm import (
 from shortsforge.agents.models import LLMUsage, Script
 
 DEFAULT_WRITER_MODEL = "claude-haiku-5-5"
-PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "writer.txt"
+PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
+PROMPT_PATH = PROMPTS_DIR / "writer.txt"
+REVISION_PROMPT_PATH = PROMPTS_DIR / "writer_revision.txt"
 
 
 class ScriptGenerationError(RuntimeError):
@@ -33,10 +35,27 @@ def get_writer_model() -> str:
     return os.environ.get("WRITER_MODEL") or DEFAULT_WRITER_MODEL
 
 
-def build_prompt(topic: str, feedback: str | None = None, previous_error: str | None = None) -> str:
-    """Render prompts/writer.txt with the topic and optional rewrite instructions."""
+def build_prompt(
+    topic: str,
+    feedback: str | None = None,
+    previous_error: str | None = None,
+    previous_script: Script | None = None,
+) -> str:
+    """Render prompts/writer.txt with the topic and optional rewrite instructions.
+
+    With `previous_script`, the writer revises that draft (prompts/writer_revision.txt)
+    instead of writing a new one from scratch.
+    """
     extra: list[str] = []
-    if feedback:
+    if previous_script is not None:
+        revision = Template(REVISION_PROMPT_PATH.read_text(encoding="utf-8"))
+        extra.append(
+            revision.substitute(
+                previous_script=previous_script.model_dump_json(indent=2),
+                feedback=feedback or "(no feedback given)",
+            )
+        )
+    elif feedback:
         extra.append(f"\nA reviewer rejected an earlier draft. Rewrite it and fix this feedback:\n{feedback}")
     if previous_error:
         extra.append(
@@ -49,12 +68,14 @@ def build_prompt(topic: str, feedback: str | None = None, previous_error: str | 
 def write_script(
     topic: str,
     feedback: str | None = None,
+    previous_script: Script | None = None,
     *,
     client: anthropic.Anthropic | None = None,
 ) -> tuple[Script, LLMUsage]:
     """Ask Claude for a Short script about `topic` and return it with its usage and cost.
 
-    `feedback` comes from the reviewer agent when it asks for a rewrite.
+    `feedback` comes from the reviewer agent when it asks for a rewrite, and
+    `previous_script` is the draft it reviewed, so the writer revises rather than restarts.
     `client` can be injected (tests pass a mock); by default one is built from the environment.
     Invalid output is retried once with the validation error fed back to the model.
     """
@@ -64,7 +85,7 @@ def write_script(
         return call_structured(
             client,
             model,
-            lambda previous_error: build_prompt(topic, feedback, previous_error),
+            lambda previous_error: build_prompt(topic, feedback, previous_error, previous_script),
             Script,
         )
     except StructuredOutputError as exc:

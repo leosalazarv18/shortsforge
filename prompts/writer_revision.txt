@@ -1,0 +1,14 @@
+
+A reviewer scored your previous draft below the publishing bar. Revise that
+draft instead of starting over: keep what works, fix every point in the
+feedback, and do not introduce new problems.
+
+Your previous draft (JSON):
+$previous_script
+
+Reviewer feedback:
+$feedback
+
+If the feedback says a fact is doubtful and you cannot replace it with one you
+are sure of, cut it and adjust the title or count so the script stays truthful
+(for example "4 details" instead of "5 details").
