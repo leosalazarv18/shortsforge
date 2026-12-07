@@ -1,9 +1,9 @@
 # ShortsForge — project rules
 
 Python pipeline: topic → writer agent (Claude) → reviewer agent (score 1–10, rewrite
-if < 7, max 2 retries) → edge-tts voice → faster-whisper captions → stock clips (Pixabay,
-with a generated-background fallback) →
-ffmpeg 1080x1920 MP4. Every run is logged to SQLite and shown on a FastAPI dashboard.
+if < 7, max 2 retries) → edge-tts voice → faster-whisper captions → stock clips
+(Pixabay, with a generated-background fallback) → ffmpeg 1080x1920 MP4. Every run is
+logged to SQLite and shown on a FastAPI dashboard.
 
 ## Layout
 - `shortsforge/agents/` — writer and reviewer agents (Claude API calls only live here)
