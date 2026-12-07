@@ -1,6 +1,6 @@
 # ShortsForge
 
-> **Status: in progress** — script, voice-over, captions and stock clips are done; video assembly is next.
+> **Status: in progress** — every step works end to end (topic → MP4); a one-command pipeline is next.
 
 ShortsForge turns a topic into a vertical (1080x1920) YouTube Short with a
 multi-agent pipeline:
@@ -23,7 +23,9 @@ multi-agent pipeline:
 - [x] Voice-over (edge-tts) and captions (faster-whisper word timestamps → 1-3 word SRT subtitles)
 - [x] Background clips: Pixabay behind a swappable `ClipSource` interface, 24h search
       cache, portrait-first selection, credits file, keyless ffmpeg gradient fallback
-- [ ] Video assembly (ffmpeg)
+- [x] Video assembly: clips fitted to 1080x1920 on the narration timeline, captions drawn
+      with Pillow and overlaid by ffmpeg (works even with ffmpeg builds that lack text filters)
+- [ ] One command from topic to MP4, stopping on unapproved scripts
 - [ ] SQLite run log and FastAPI dashboard
 
 ## Setup
@@ -82,12 +84,22 @@ It uses Pixabay when `PIXABAY_API_KEY` is set and falls back to a generated
 gradient background otherwise, so it never blocks. It writes `clips.json` and
 `credits.txt` (Pixabay asks you to credit where videos come from).
 
+Assemble the final Short:
+
+```bash
+python -m shortsforge.media.assemble --dir output/my-short
+```
+
+It reads `script.json`, `voice.mp3`, `captions.json` and `clips.json` from that folder
+and writes `short.mp4` (1080x1920, H.264 + AAC). Captions are bold white text with a
+black outline, shown 1-3 words at a time in sync with the voice.
+
 ## Project layout
 
 | Path | Purpose |
 |---|---|
 | `shortsforge/agents/` | Writer and reviewer agents, shared Claude call helper, models, pricing |
-| `shortsforge/media/` | Voice-over, captions, clip sources (Pixabay, generated); later ffmpeg assembly |
+| `shortsforge/media/` | Voice-over, captions, clip sources (Pixabay, generated), timeline, ffmpeg assembly |
 | `shortsforge/pipeline/` | Write → review → rewrite loop; later SQLite run logging |
 | `prompts/` | Prompt templates as plain text |
 | `tests/` | pytest suite with mocked APIs |
