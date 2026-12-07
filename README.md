@@ -1,6 +1,6 @@
 # ShortsForge
 
-> **Status: in progress** — the writer agent is done; the reviewer agent is next.
+> **Status: in progress** — writer and reviewer agents are done; voice-over and captions are next.
 
 ShortsForge turns a topic into a vertical (1080x1920) YouTube Short with a
 multi-agent pipeline:
@@ -17,7 +17,8 @@ multi-agent pipeline:
 - [x] Project skeleton, rules ([CLAUDE.md](CLAUDE.md)) and pytest setup
 - [x] Writer agent: Pydantic-validated script via Claude structured outputs,
       one retry on invalid output, per-call token and USD cost tracking
-- [ ] Reviewer agent and write → review → rewrite loop
+- [x] Reviewer agent (1-10 rubric score) and write → review → rewrite loop
+      (rewrite below 7, max 2 rewrites, best draft kept, total cost per run)
 - [ ] Voice-over (edge-tts) and captions (faster-whisper)
 - [ ] Background clips (Pexels) and video assembly (ffmpeg)
 - [ ] SQLite run log and FastAPI dashboard
@@ -45,14 +46,23 @@ python -m shortsforge.agents.writer "3 Minecraft facts"
 ```
 
 It prints the script as JSON, followed by the model, token counts and cost.
-The model is set by `WRITER_MODEL` in `.env` (default `claude-haiku-5-5`).
+
+Run the full write → review → rewrite loop:
+
+```bash
+python -m shortsforge.pipeline.script_loop "3 Minecraft facts"
+```
+
+It prints the best script, its review score and feedback, how many rewrites it
+took, and the total tokens and cost of every LLM call. Models are set by
+`WRITER_MODEL` and `REVIEWER_MODEL` in `.env` (default `claude-haiku-5-5`).
 
 ## Project layout
 
 | Path | Purpose |
 |---|---|
-| `shortsforge/agents/` | Writer and reviewer agents, Pydantic models, pricing |
+| `shortsforge/agents/` | Writer and reviewer agents, shared Claude call helper, models, pricing |
 | `shortsforge/media/` | TTS, captions, stock clips, ffmpeg assembly |
-| `shortsforge/pipeline/` | Orchestration and SQLite run logging |
+| `shortsforge/pipeline/` | Write → review → rewrite loop; later SQLite run logging |
 | `prompts/` | Prompt templates as plain text |
 | `tests/` | pytest suite with mocked APIs |
