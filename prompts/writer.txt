@@ -4,12 +4,13 @@ one vertical Short about this topic:
 Topic: $topic
 
 Requirements:
-- Length: 30-45 seconds when read aloud at a natural pace (about 75-110 words in total).
+- Length: 30-45 seconds when read aloud. Aim for 115-140 words in total, hook
+  included; anything under 105 words is too short for a Short.
 - Hook: the first line, spoken in the first 3 seconds. It must stop the scroll:
   a surprising claim, a bold question, or a "you've been doing this wrong" moment.
   No greetings, no "in this video", no channel name.
-- Lines: 4 to 6 short lines after the hook. Each line is one spoken sentence of
-  at most 15 words. Every line should add a new fact, twist or payoff.
+- Lines: 5 to 8 lines after the hook. Each line is one spoken sentence of
+  at most 18 words. Every line should add a new fact, twist or payoff.
 - End on a punchy line that rewards watching to the end or invites a comment.
 - Tone: energetic, casual, written for gamers. Use plain spoken English, no emojis,
   no stage directions, no text in brackets.

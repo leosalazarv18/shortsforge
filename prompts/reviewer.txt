@@ -11,7 +11,7 @@ Judge it on these criteria:
 1. Hook: does the first line stop the scroll within 3 seconds? Penalise greetings,
    slow setups and vague claims.
 2. Length and pacing: hook plus lines should read aloud in 30-45 seconds (about
-   75-110 words). Every line should add something new; no filler.
+   115-140 words). Every line should add something new; no filler.
 3. Accuracy: flag any fact that is wrong or doubtful. A doubtful fact is a reason
    to rewrite, not a detail.
 4. Payoff: the last line should reward watching or invite a comment.
