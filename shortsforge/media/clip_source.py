@@ -4,7 +4,6 @@ Providers (Pixabay, a generated background, Pexels later) all implement it, so t
 pipeline can try them in order and never depends on one outside service.
 """
 
-from pathlib import Path
 from typing import Protocol
 
 from shortsforge.media.models import Clip
@@ -17,9 +16,10 @@ class ClipSourceError(RuntimeError):
 class ClipSource(Protocol):
     name: str
 
-    def find_clip(self, keyword: str, min_duration: float, out_dir: Path) -> Clip | None:
-        """Return a clip for `keyword` at least `min_duration` seconds long, saved under `out_dir`.
+    def find_clip(self, keyword: str, min_duration: float) -> Clip | None:
+        """Return a clip for `keyword` at least `min_duration` seconds long, saved to disk.
 
+        Each source decides where its files go (set when it is created).
         Returns None when the provider has nothing suitable; raises ClipSourceError on failure.
         """
         ...
