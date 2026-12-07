@@ -1,6 +1,6 @@
 # ShortsForge
 
-> **Status: in progress** — one command turns a topic into an MP4 and logs the run to SQLite; the dashboard is next.
+> **Status: in progress** — one command turns a topic into an MP4, logs the run to SQLite, and a FastAPI dashboard shows every run.
 
 ShortsForge turns a topic into a vertical (1080x1920) YouTube Short with a
 multi-agent pipeline:
@@ -27,7 +27,7 @@ multi-agent pipeline:
       with Pillow and overlaid by ffmpeg (works even with ffmpeg builds that lack text filters)
 - [x] One command from topic to MP4, stopping on unapproved scripts, one folder per run
 - [x] SQLite run log: every run (completed, rejected or failed) with score, tokens, cost, timing and errors
-- [ ] FastAPI dashboard
+- [x] FastAPI dashboard: runs table with totals, a page per run (feedback, script, video), JSON API
 
 ## Setup
 
@@ -64,6 +64,17 @@ length, video path and any error. List the latest runs with:
 ```bash
 python -m shortsforge.pipeline.run_log
 ```
+
+Or open the dashboard at http://127.0.0.1:8000:
+
+```bash
+python -m shortsforge.dashboard.app
+```
+
+It shows totals (approval rate, average score and narration length, total cost), a
+table of runs, and a page per run with the reviewer's feedback, the script, any error
+and the video. The same data is available as JSON at `/api/runs`, `/api/runs/{id}` and
+`/api/stats`. It listens on 127.0.0.1 only, since it has no login.
 
 The steps can also be run one at a time:
 
@@ -124,5 +135,6 @@ black outline, shown 1-3 words at a time in sync with the voice.
 | `shortsforge/agents/` | Writer and reviewer agents, shared Claude call helper, models, pricing |
 | `shortsforge/media/` | Voice-over, captions, clip sources (Pixabay, generated), timeline, ffmpeg assembly |
 | `shortsforge/pipeline/` | Write → review → rewrite loop, one-command pipeline, SQLite run log |
+| `shortsforge/dashboard/` | FastAPI dashboard over the run log (HTML pages and JSON API) |
 | `prompts/` | Prompt templates as plain text |
 | `tests/` | pytest suite with mocked APIs |

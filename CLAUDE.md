@@ -10,6 +10,7 @@ logged to SQLite and shown on a FastAPI dashboard.
 - `shortsforge/media/` — TTS, captions, stock clips, ffmpeg assembly. Clip providers
   implement the `ClipSource` interface (`media/clip_source.py`), so they can be swapped
 - `shortsforge/pipeline/` — orchestration, retries, SQLite run logging
+- `shortsforge/dashboard/` — FastAPI dashboard over the run log (read-only, localhost)
 - `prompts/` — prompt templates as plain text files, versioned with the code
 - `tests/` — pytest suite, one test module per source module
 
