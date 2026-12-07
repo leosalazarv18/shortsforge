@@ -6,6 +6,8 @@ python-dotenv==1.2.4
 # Media
 edge-tts==7.4.2
 faster-whisper==1.2.1
+# faster-whisper allows any av>=11, but av 19 removed an argument it uses (metadata_errors)
+av==18.1.1
 httpx==0.29.0
 
 # Dashboard
