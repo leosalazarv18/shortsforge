@@ -12,7 +12,8 @@ from shortsforge.media.clips import ClipSelection
 from shortsforge.media.models import CaptionChunk, Captions, CaptionWord, Clip, VoiceOver
 from shortsforge.media.narrate import Narration
 from shortsforge.pipeline.models import ReviewedScript
-from shortsforge.pipeline.run import PipelineError, RunResult, make_run_dir, run_pipeline
+from shortsforge.pipeline.run import PipelineError, RunResult, make_run_dir, run_and_log, run_pipeline
+from shortsforge.pipeline.run_log import RunLog
 from shortsforge.script_file import load_script
 
 NOW = datetime(2026, 12, 7, 15, 30, 0)
@@ -55,9 +56,8 @@ class FakeSteps:
 def run(steps: FakeSteps, tmp_path: Path, allow_unapproved: bool = False) -> RunResult:
     return run_pipeline(
         "3 GTA VI details",
+        tmp_path,
         allow_unapproved=allow_unapproved,
-        runs_dir=tmp_path,
-        now=lambda: NOW,
         generate=steps.generate,
         narrate_fn=steps.narrate,
         clips_fn=steps.clips,
@@ -131,3 +131,63 @@ def test_assembly_failure_becomes_pipeline_error(valid_script: Script, tmp_path:
     steps.assemble = failing_assemble  # type: ignore[method-assign]
     with pytest.raises(PipelineError, match="Assembly step failed: ffmpeg failed"):
         run(steps, tmp_path)
+
+
+def logged_run(steps: FakeSteps, tmp_path: Path, log: RunLog, allow_unapproved: bool = False) -> RunResult:
+    ticks = iter([100.0, 142.5])  # monotonic clock: start, end
+    result, _ = run_and_log(
+        "3 GTA VI details",
+        log,
+        runs_dir=tmp_path / "runs",
+        now=lambda: NOW,
+        clock=lambda: next(ticks),
+        pipeline=lambda topic, run_dir: run_pipeline(
+            topic, run_dir, allow_unapproved=allow_unapproved, generate=steps.generate,
+            narrate_fn=steps.narrate, clips_fn=steps.clips, assemble_fn=steps.assemble,
+        ),
+    )  # fmt: skip
+    return result
+
+
+def test_completed_run_is_logged_with_cost_score_and_video(valid_script: Script, tmp_path: Path) -> None:
+    log = RunLog(tmp_path / "runs.db")
+
+    result = logged_run(FakeSteps(valid_script, score=8), tmp_path, log)
+
+    [record] = log.latest()
+    assert record.status == "completed"
+    assert record.score == 8 and record.approved is True
+    assert record.duration_seconds == pytest.approx(42.5)
+    assert record.llm_calls == 1 and record.input_tokens == 10 and record.output_tokens == 5
+    assert record.cost_usd == pytest.approx(0.001)
+    assert record.audio_seconds == 35.0
+    assert record.video_path == result.run_dir / "short.mp4"
+    assert record.started_at == NOW
+
+
+def test_rejected_run_is_logged_with_feedback_and_no_video(valid_script: Script, tmp_path: Path) -> None:
+    log = RunLog(tmp_path / "runs.db")
+
+    logged_run(FakeSteps(valid_script, score=5), tmp_path, log)
+
+    [record] = log.latest()
+    assert record.status == "rejected"
+    assert record.feedback == "ok"
+    assert record.video_path is None and record.audio_seconds is None
+
+
+def test_failed_run_is_logged_then_the_error_still_surfaces(valid_script: Script, tmp_path: Path) -> None:
+    log = RunLog(tmp_path / "runs.db")
+    steps = FakeSteps(valid_script, score=8)
+
+    def failing_assemble(*args: object) -> Video:
+        raise AssemblyError("ffmpeg failed")
+
+    steps.assemble = failing_assemble  # type: ignore[method-assign]
+    with pytest.raises(PipelineError):
+        logged_run(steps, tmp_path, log)
+
+    [record] = log.latest()
+    assert record.status == "failed"
+    assert record.error == "PipelineError: Assembly step failed: ffmpeg failed"
+    assert record.run_dir.is_dir()  # the folder still holds what was made before the failure
