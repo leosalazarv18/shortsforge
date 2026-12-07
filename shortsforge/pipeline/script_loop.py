@@ -5,6 +5,7 @@ CLI: python -m shortsforge.pipeline.script_loop "3 Minecraft facts"
 
 import argparse
 from collections.abc import Callable
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -63,6 +64,7 @@ def generate_reviewed_script(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Write and review a YouTube Short script with Claude.")
     parser.add_argument("topic", help='e.g. "3 Minecraft facts"')
+    parser.add_argument("--save", type=Path, help="Write the best script as JSON to this file")
     args = parser.parse_args()
 
     load_dotenv()
@@ -75,6 +77,15 @@ def main() -> None:
     print(f"\nReview: {result.review.score}/10 - {status} after {result.rewrites} rewrite(s)")
     print(f"Feedback: {result.review.feedback}")
     print(f"\nLLM calls: {len(result.usages)} | tokens: {result.total_tokens} | cost: ${result.total_cost_usd:.6f}")
+    if args.save:
+        save_script(result.script, args.save)
+        print(f"Saved script to {args.save}")
+
+
+def save_script(script: Script, path: Path) -> None:
+    """Write a script as JSON so later steps (e.g. narrate --script) can read it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(script.model_dump_json(indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
