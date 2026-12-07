@@ -1,7 +1,5 @@
 """Tests for the write -> review -> rewrite loop. Agents are replaced by fakes: no API calls."""
 
-from pathlib import Path
-
 import pytest
 
 from shortsforge.agents.models import LLMUsage, ReviewResult, Script
@@ -90,14 +88,6 @@ def test_gives_up_after_max_rewrites_and_returns_best_draft(valid_script: Script
 def test_tie_prefers_newer_draft(valid_script: Script) -> None:
     result = run(FakeAgents(valid_script, scores=[6, 6, 3]))
     assert result.script.title == "Draft 2"
-
-
-def test_save_script_round_trips(valid_script: Script, tmp_path: Path) -> None:
-    path = tmp_path / "gta" / "script.json"
-
-    script_loop.save_script(valid_script, path)
-
-    assert Script.model_validate_json(path.read_text(encoding="utf-8")) == valid_script
 
 
 def test_cli_without_api_key_exits_with_clear_message(

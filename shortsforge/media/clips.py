@@ -17,6 +17,7 @@ from shortsforge.media.clip_source import ClipSource, ClipSourceError
 from shortsforge.media.generated import GeneratedBackground
 from shortsforge.media.models import Clip
 from shortsforge.media.pixabay import PixabayClipSource
+from shortsforge.script_file import ScriptFileError, load_script
 
 DEFAULT_MIN_SECONDS = 6.0  # roughly how long one line stays on screen
 DEFAULT_CACHE_DIR = Path("output/cache")
@@ -78,7 +79,10 @@ def main() -> None:
     args = parser.parse_args()
 
     load_dotenv()
-    script = Script.model_validate_json(args.script.read_text(encoding="utf-8"))
+    try:
+        script = load_script(args.script)
+    except ScriptFileError as exc:
+        parser.exit(status=1, message=f"Error: {exc}\n")
     sources, setup_notes = default_sources(args.out)
     selection = fetch_clips(script, sources, args.min_seconds)
 

@@ -85,3 +85,20 @@ def test_credits_list_pixabay_clips_once() -> None:
     clips = [make_clip("city"), make_clip("city"), make_clip("lava", source="generated")]
     assert credits_text(clips) == "Video by ana on Pixabay: https://pixabay.com/videos/city/\n"
     assert credits_text([make_clip("lava", source="generated")]) == ""
+
+
+def test_cli_with_missing_script_exits_with_clear_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from shortsforge.media import clips
+
+    missing = tmp_path / "script.json"
+    monkeypatch.setattr("sys.argv", ["clips", "--script", str(missing), "--out", str(tmp_path)])
+
+    with pytest.raises(SystemExit) as exc_info:
+        clips.main()
+
+    assert exc_info.value.code == 1
+    err = capsys.readouterr().err
+    assert "Script file not found" in err
+    assert "Traceback" not in err

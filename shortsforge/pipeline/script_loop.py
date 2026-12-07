@@ -14,6 +14,7 @@ from shortsforge.agents.models import LLMUsage, ReviewResult, Script
 from shortsforge.agents.reviewer import is_approved, review_script
 from shortsforge.agents.writer import write_script
 from shortsforge.pipeline.models import ReviewedScript
+from shortsforge.script_file import save_script
 
 MAX_REWRITES = 2
 
@@ -80,12 +81,6 @@ def main() -> None:
     if args.save:
         save_script(result.script, args.save)
         print(f"Saved script to {args.save}")
-
-
-def save_script(script: Script, path: Path) -> None:
-    """Write a script as JSON so later steps (e.g. narrate --script) can read it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(script.model_dump_json(indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -11,10 +11,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pydantic import BaseModel
 
-from shortsforge.agents.models import Script
 from shortsforge.media.captions import make_captions
 from shortsforge.media.models import Captions, VoiceOver
 from shortsforge.media.tts import narration_text, synthesize_voice
+from shortsforge.script_file import ScriptFileError, load_script
 
 TARGET_SECONDS = (30.0, 45.0)
 DEFAULT_OUT_DIR = Path("output/narration")
@@ -49,7 +49,10 @@ def main() -> None:
 
     load_dotenv()
     if args.script:
-        script = Script.model_validate_json(args.script.read_text(encoding="utf-8"))
+        try:
+            script = load_script(args.script)
+        except ScriptFileError as exc:
+            parser.exit(status=1, message=f"Error: {exc}\n")
         text = narration_text(script)
     else:
         text = args.text

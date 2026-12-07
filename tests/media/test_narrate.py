@@ -74,3 +74,16 @@ def test_cli_with_plain_text_does_not_warn(
 
     assert fake_media["text"] == "Quick test"
     assert "Warning" not in capsys.readouterr().out
+
+
+def test_cli_with_missing_script_exits_with_clear_message(
+    fake_media: dict[str, object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("sys.argv", ["narrate", "--script", str(tmp_path / "nope.json")])
+
+    with pytest.raises(SystemExit) as exc_info:
+        narrate_module.main()
+
+    assert exc_info.value.code == 1
+    assert "Script file not found" in capsys.readouterr().err
+    assert "text" not in fake_media  # nothing was synthesized
